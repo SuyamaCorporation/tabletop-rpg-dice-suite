@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRPG ダイス スイート</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f0f1a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .glass { background: rgba(255,255,255,0.06); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+  @keyframes rollSpin {
+    0% { transform: rotate(0deg) scale(0.8); opacity: 0.5; }
+    50% { transform: rotate(720deg) scale(1.2); opacity: 1; }
+    100% { transform: rotate(1080deg) scale(1); opacity: 1; }
+  }
+  @keyframes diceShake {
+    0%,100% { transform: translate(0,0) rotate(0deg); }
+    20% { transform: translate(-4px,2px) rotate(-5deg); }
+    40% { transform: translate(4px,-2px) rotate(5deg); }
+    60% { transform: translate(-2px,4px) rotate(-3deg); }
+    80% { transform: translate(2px,-4px) rotate(3deg); }
+  }
+  .rolling { animation: rollSpin 0.6s cubic-bezier(0.4,0,0.2,1) forwards; }
+  .shaking { animation: diceShake 0.5s ease; }
+  @keyframes resultPop {
+    0% { transform: scale(0.5); opacity: 0; }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .result-pop { animation: resultPop 0.4s cubic-bezier(0.4,0,0.2,1) forwards; }
+  .dice-btn { transition: all 0.2s; }
+  .dice-btn:hover { transform: translateY(-2px) scale(1.05); }
+  .dice-btn:active { transform: scale(0.95); }
+  .die-glow { box-shadow: 0 0 20px currentColor; }
+  ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-thumb { background: #444; border-radius: 2px; }
+  .history-item { animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  .crit-overlay { animation: critFlash 0.8s ease; }
+  @keyframes critFlash { 0%,100%{opacity:0} 30%,70%{opacity:1} }
+  .tab-btn { border-bottom: 2px solid transparent; }
+  .tab-btn.active { border-bottom-color: #a78bfa; color: #a78bfa; }
+</style>
+</head>
+<body class="min-h-screen text-white">
+
+<!-- Crit Flash Overlay -->
+<div id="critOverlay" class="fixed inset-0 pointer-events-none z-50 hidden flex items-center justify-center">
+  <div class="text-6xl font-black text-yellow-300 drop-shadow-lg crit-overlay" id="critText"></div>
+</div>
+
+<div class="max-w-xl mx-auto px-4 py-6">
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold tracking-tight mb-1" style="background: linear-gradient(135deg,#a78bfa,#f472b6); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">TRPG ダイス スイート</h1>
+    <p class="text-gray-500 text-sm">全標準ダイス対応</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex gap-4 mb-6 border-b border-gray-700">
+    <button class="tab-btn active pb-3 text-sm font-medium" onclick="switchTab('quick',this)">クイック</button>
+    <button class="tab-btn pb-3 text-sm font-medium text-gray-400" onclick="switchTab('formula',this)">数式</button>
+    <button class="tab-btn pb-3 text-sm font-medium text-gray-400" onclick="switchTab('stats',this)">統計</button>
+  </div>
+
+  <!-- Quick Dice Tab -->
+  <div id="tab-quick">
+    <!-- Dice Buttons -->
+    <div class="grid grid-cols-4 gap-3 mb-5">
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#FF6B9D]" onclick="rollSingle(4)" aria-label="d4を振る">
+        <span class="text-2xl">🔺</span><span class="font-bold text-lg">d4</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#4ECDC4]" onclick="rollSingle(6)" aria-label="d6を振る">
+        <span class="text-2xl">🎲</span><span class="font-bold text-lg">d6</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#45B7D1]" onclick="rollSingle(8)" aria-label="d8を振る">
+        <span class="text-2xl">💠</span><span class="font-bold text-lg">d8</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#FFA07A]" onclick="rollSingle(10)" aria-label="d10を振る">
+        <span class="text-2xl">🔷</span><span class="font-bold text-lg">d10</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#DDA0DD]" onclick="rollSingle(12)" aria-label="d12を振る">
+        <span class="text-2xl">🔮</span><span class="font-bold text-lg">d12</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#FFD700]" onclick="rollSingle(20)" aria-label="d20を振る">
+        <span class="text-2xl">⭐</span><span class="font-bold text-lg">d20</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#98D8C8]" onclick="rollSingle(100)" aria-label="d100を振る">
+        <span class="text-2xl">💯</span><span class="font-bold text-lg">d100</span>
+      </button>
+      <button class="dice-btn glass rounded-2xl py-5 flex flex-col items-center gap-1 text-[#F87171]" onclick="rollSingle(2)" aria-label="コインを投げる">
+        <span class="text-2xl">🪙</span><span class="font-bold text-sm">コイン</span>
+      </button>
+    </div>
+
+    <!-- Count Selector -->
+    <div class="glass rounded-xl p-4 mb-4 flex items-center gap-4">
+      <span class="text-sm text-gray-400">個数</span>
+      <div class="flex gap-2">
+        <button onclick="setCount(1)" id="cnt1" class="w-8 h-8 rounded-full text-sm font-bold transition-all bg-purple-600 text-white">1</button>
+        <button onclick="setCount(2)" id="cnt2" class="w-8 h-8 rounded-full text-sm font-bold transition-all glass">2</button>
+        <button onclick="setCount(3)" id="cnt3" class="w-8 h-8 rounded-full text-sm font-bold transition-all glass">3</button>
+        <button onclick="setCount(4)" id="cnt4" class="w-8 h-8 rounded-full text-sm font-bold transition-all glass">4</button>
+        <button onclick="setCount(5)" id="cnt5" class="w-8 h-8 rounded-full text-sm font-bold transition-all glass">5</button>
+      </div>
+      <label class="flex items-center gap-2 ml-auto text-sm text-gray-400 cursor-pointer">
+        <input type="checkbox" id="secretMode" class="w-4 h-4 accent-purple-500"> シークレット
+      </label>
+    </div>
+
+    <!-- Result Display -->
+    <div id="resultDisplay" class="glass rounded-3xl p-6 mb-4 text-center min-h-[120px] flex flex-col items-center justify-center">
+      <div class="text-gray-500 text-sm">ダイスをクリックして振る</div>
+    </div>
+
+    <!-- History -->
+    <div class="glass rounded-2xl p-4">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-sm font-semibold text-gray-300">履歴</span>
+        <button onclick="clearHistory()" class="text-xs text-gray-500 hover:text-gray-300">クリア</button>
+      </div>
+      <div id="historyList" class="space-y-2 max-h-48 overflow-y-auto">
+        <div class="text-xs text-gray-600 text-center py-2">まだ履歴がありません</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formula Tab -->
+  <div id="tab-formula" class="hidden">
+    <div class="glass rounded-2xl p-5 mb-4">
+      <label class="text-sm text-gray-400 block mb-2">ダイス式 (例: 3d6+2, 2d8-1, d20)</label>
+      <div class="flex gap-2">
+        <input id="formulaInput" type="text" placeholder="3d6+2" value="3d6+2"
+          class="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400 font-mono">
+        <button onclick="rollFormula()" class="bg-purple-600 hover:bg-purple-500 transition-colors px-5 py-3 rounded-xl font-semibold">
+          振る
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button onclick="setFormula('3d6')" class="text-xs glass px-3 py-1.5 rounded-full hover:bg-white/10">3d6</button>
+        <button onclick="setFormula('4d6-L')" class="text-xs glass px-3 py-1.5 rounded-full hover:bg-white/10">4d6-L</button>
+        <button onclick="setFormula('2d20-H')" class="text-xs glass px-3 py-1.5 rounded-full hover:bg-white/10">2d20有利</button>
+        <button onclick="setFormula('2d20-L')" class="text-xs glass px-3 py-1.5 rounded-full hover:bg-white/10">2d20不利</button>
+        <button onclick="setFormula('d100')" class="text-xs glass px-3 py-1.5 rounded-full hover:bg-white/10">d100</button>
+      </div>
+    </div>
+
+    <div id="formulaResult" class="glass rounded-3xl p-6 text-center min-h-[150px] flex flex-col items-center justify-center">
+      <div class="text-gray-500 text-sm">式を入力して振る</div>
+    </div>
+  </div>
+
+  <!-- Stats Tab -->
+  <div id="tab-stats" class="hidden">
+    <div id="statsContent" class="space-y-4"></div>
+  </div>
+</div>
+
+<script>
+let diceCount = 1;
+let history = JSON.parse(localStorage.getItem('trpg-history') || '[]');
+let sessionStats = JSON.parse(localStorage.getItem('trpg-stats') || '{}');
+
+function setCount(n) {
+  diceCount = n;
+  [1,2,3,4,5].forEach(i => {
+    const btn = document.getElementById('cnt'+i);
+    btn.className = i === n
+      ? 'w-8 h-8 rounded-full text-sm font-bold transition-all bg-purple-600 text-white'
+      : 'w-8 h-8 rounded-full text-sm font-bold transition-all glass text-gray-300';
+  });
+}
+
+function rollDie(sides) {
+  return Math.floor(Math.random() * sides) + 1;
+}
+
+function rollSingle(sides) {
+  const isSecret = document.getElementById('secretMode').checked;
+  const results = Array.from({length: diceCount}, () => rollDie(sides));
+  const total = results.reduce((a,b) => a+b, 0);
+  const label = diceCount > 1 ? `${diceCount}d${sides}` : `d${sides}`;
+
+  // Update stats
+  if (!sessionStats[`d${sides}`]) sessionStats[`d${sides}`] = { rolls: 0, total: 0, min: Infinity, max: -Infinity, hist: {} };
+  const stat = sessionStats[`d${sides}`];
+  results.forEach(r => {
+    stat.rolls++;
+    stat.total += r;
+    stat.min = Math.min(stat.min, r);
+    stat.max = Math.max(stat.max, r);
+    stat.hist[r] = (stat.hist[r] || 0) + 1;
+  });
+  localStorage.setItem('trpg-stats', JSON.stringify(sessionStats));
+
+  const isCrit = sides === 20 && results.some(r => r === 20);
+  const isFumble = sides === 20 && results.every(r => r === 1) && diceCount === 1;
+
+  displayResult(label, results, total, sides, isSecret, isCrit, isFumble);
+  addHistory(label, results, total, isSecret, sides);
+}
+
+function displayResult(label, results, total, sides, isSecret, isCrit, isFumble) {
+  const display = document.getElementById('resultDisplay');
+  if (isSecret) {
+    display.innerHTML = `
+      <div class="text-5xl mb-2">🔒</div>
+      <div class="text-gray-400 text-sm">シークレットロール</div>
+      <div class="text-xs text-gray-600 mt-1">${label} — GMのみ閲覧可</div>
+    `;
+    return;
+  }
+
+  let color = '#a78bfa';
+  if (isCrit) color = '#FFD700';
+  if (isFumble) color = '#FF6B6B';
+
+  let statusText = '';
+  if (isCrit) statusText = '<div class="text-yellow-400 font-bold text-sm animate-pulse">⚡ クリティカル！</div>';
+  if (isFumble) statusText = '<div class="text-red-400 font-bold text-sm animate-pulse">💀 ファンブル...</div>';
+
+  const diceIcons = results.map(r => {
+    let bg = 'rgba(167,139,250,0.2)';
+    if (sides === 20 && r === 20) bg = 'rgba(255,215,0,0.3)';
+    if (sides === 20 && r === 1) bg = 'rgba(255,107,107,0.3)';
+    return `<span class="px-2.5 py-1 rounded-lg text-sm font-mono font-bold" style="background:${bg}">${r}</span>`;
+  }).join(' + ');
+
+  display.innerHTML = `
+    <div class="result-pop flex flex-col items-center gap-2">
+      ${statusText}
+      <div class="text-6xl font-black" style="color:${color}">${total}</div>
+      <div class="text-sm text-gray-400 font-mono">${diceIcons}</div>
+      <div class="text-xs text-gray-500">${label}${results.length > 1 ? ` = ${results.join('+')} = ${total}` : ''}</div>
+    </div>
+  `;
+
+  if (isCrit) showCritOverlay('⚡ クリティカル！');
+  if (isFumble) showCritOverlay('💀 ファンブル！');
+}
+
+function showCritOverlay(text) {
+  const overlay = document.getElementById('critOverlay');
+  document.getElementById('critText').textContent = text;
+  overlay.classList.remove('hidden');
+  overlay.style.background = text.includes('クリティカル') ? 'rgba(255,215,0,0.1)' : 'rgba(255,0,0,0.1)';
+  setTimeout(() => overlay.classList.add('hidden'), 1200);
+}
+
+function addHistory(label, results, total, isSecret, sides) {
+  const entry = {
+    label, results: isSecret ? [] : results,
+    total: isSecret ? '?' : total,
+    sides, secret: isSecret,
+    time: new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})
+  };
+  history.unshift(entry);
+  if (history.length > 50) history.pop();
+  localStorage.setItem('trpg-history', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="text-xs text-gray-600 text-center py-2">まだ履歴がありません</div>';
+    return;
+  }
+  list.innerHTML = history.slice(0,20).map(h => {
+    const isCrit = h.sides === 20 && !h.secret && h.results.some(r => r === 20);
+    const isFumble = h.sides === 20 && !h.secret && h.results.every(r => r === 1) && h.results.length === 1;
+    let color = 'text-gray-300';
+    if (isCrit) color = 'text-yellow-400';
+    if (isFumble) color = 'text-red-400';
+    return `<div class="history-item flex justify-between items-center text-xs py-1.5 border-b border-white/5">
+      <span class="text-gray-500">${h.time}</span>
+      <span class="font-mono text-gray-400">${h.label}</span>
+      <span class="font-bold font-mono ${color}">${h.secret ? '🔒 ?' : h.total}</span>
+    </div>`;
+  }).join('');
+}
+
+function clearHistory() {
+  if (!confirm('履歴をクリアしますか？')) return;
+  history = [];
+  localStorage.setItem('trpg-history', JSON.stringify(history));
+  renderHistory();
+}
+
+function parseFormula(formula) {
+  formula = formula.trim().toUpperCase();
+  const dropHighest = formula.includes('-H');
+  const dropLowest = formula.includes('-L');
+  formula = formula.replace('-H','').replace('-L','');
+
+  const match = formula.match(/^(\d*)D(\d+)([+-]\d+)?$/);
+  if (!match) return null;
+
+  const count = parseInt(match[1] || '1');
+  const sides = parseInt(match[2]);
+  const modifier = match[3] ? parseInt(match[3]) : 0;
+
+  if (count < 1 || count > 100 || sides < 2 || sides > 1000) return null;
+  return { count, sides, modifier, dropHighest, dropLowest };
+}
+
+function setFormula(f) {
+  document.getElementById('formulaInput').value = f;
+}
+
+function rollFormula() {
+  const input = document.getElementById('formulaInput').value;
+  const parsed = parseFormula(input);
+  const display = document.getElementById('formulaResult');
+
+  if (!parsed) {
+    display.innerHTML = '<div class="text-red-400 text-sm">式が正しくありません<br><span class="text-gray-500 text-xs">例: 3d6+2, 2d8-1, d20</span></div>';
+    return;
+  }
+
+  const { count, sides, modifier, dropHighest, dropLowest } = parsed;
+  const rolls = Array.from({length: count}, () => rollDie(sides));
+  let usedRolls = [...rolls];
+
+  if (dropHighest && usedRolls.length > 1) {
+    const maxIdx = usedRolls.indexOf(Math.max(...usedRolls));
+    usedRolls.splice(maxIdx, 1);
+  }
+  if (dropLowest && usedRolls.length > 1) {
+    const minIdx = usedRolls.indexOf(Math.min(...usedRolls));
+    usedRolls.splice(minIdx, 1);
+  }
+
+  const diceSum = usedRolls.reduce((a,b) => a+b, 0);
+  const total = diceSum + modifier;
+
+  const rollStr = usedRolls.join(' + ');
+  const modStr = modifier !== 0 ? (modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`) : '';
+
+  display.innerHTML = `
+    <div class="result-pop flex flex-col items-center gap-3 w-full">
+      <div class="text-6xl font-black text-purple-400">${total}</div>
+      <div class="text-sm font-mono text-gray-400">[ ${rollStr} ]${modStr}</div>
+      <div class="text-xs text-gray-500">${input.toUpperCase()}</div>
+      ${(dropHighest||dropLowest) ? `<div class="text-xs text-gray-600">全ダイス: [${rolls.join(', ')}] → 最${dropHighest?'高':'低'}値除去</div>` : ''}
+    </div>
+  `;
+
+  // Add to history
+  addHistory(input.toUpperCase(), usedRolls, total, false, sides);
+}
+
+function renderStats() {
+  const content = document.getElementById('statsContent');
+  const keys = Object.keys(sessionStats);
+  if (keys.length === 0) {
+    content.innerHTML = '<div class="glass rounded-2xl p-6 text-center text-gray-500">まだデータがありません</div>';
+    return;
+  }
+
+  content.innerHTML = keys.map(key => {
+    const s = sessionStats[key];
+    const avg = s.total / s.rolls;
+    const sides = parseInt(key.replace('d',''));
+    const maxPossible = Math.max(...Object.keys(s.hist).map(Number));
+    const maxCount = Math.max(...Object.values(s.hist));
+
+    const histBars = Object.entries(s.hist).sort((a,b)=>a[0]-b[0]).map(([val,cnt]) => {
+      const w = Math.round((cnt/maxCount)*100);
+      return `<div class="flex items-center gap-2 text-xs">
+        <span class="w-6 text-right text-gray-500 font-mono">${val}</span>
+        <div class="flex-1 bg-white/10 rounded-full h-2"><div class="bg-purple-400 h-2 rounded-full" style="width:${w}%"></div></div>
+        <span class="w-4 text-gray-500">${cnt}</span>
+      </div>`;
+    }).join('');
+
+    return `<div class="glass rounded-2xl p-4">
+      <div class="flex justify-between items-center mb-3">
+        <span class="font-bold text-purple-400">${key}</span>
+        <span class="text-sm text-gray-400">${s.rolls}回</span>
+      </div>
+      <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+        <div><div class="text-xs text-gray-500">平均</div><div class="text-lg font-bold">${avg.toFixed(1)}</div></div>
+        <div><div class="text-xs text-gray-500">最小</div><div class="text-lg font-bold text-blue-400">${s.min}</div></div>
+        <div><div class="text-xs text-gray-500">最大</div><div class="text-lg font-bold text-yellow-400">${s.max}</div></div>
+      </div>
+      <div class="space-y-1">${histBars}</div>
+    </div>`;
+  }).join('');
+}
+
+function switchTab(name, btn) {
+  ['quick','formula','stats'].forEach(t => {
+    document.getElementById('tab-'+t).classList.add('hidden');
+  });
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-gray-400'); });
+  btn.classList.add('active'); btn.classList.remove('text-gray-400');
+  if (name === 'stats') renderStats();
+}
+
+document.getElementById('formulaInput').addEventListener('keydown', e => { if(e.key === 'Enter') rollFormula(); });
+renderHistory();
+</script>
+</body>
+</html>
